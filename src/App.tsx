@@ -502,7 +502,7 @@ export default function App() {
     <div className="relative min-h-screen overflow-x-hidden bg-[#07070A] text-zinc-100">
       {showSplash && (
         <SplashLoader
-          ready={!homeLoading}
+          ready={true}
           onComplete={() => setShowSplash(false)}
         />
       )}

@@ -16,26 +16,25 @@ export function SplashLoader({ ready, onComplete }: SplashLoaderProps) {
 
     const tick = () => {
       const elapsed = Date.now() - startTimeRef.current;
-      // Reach ~88% rapidly within ~1050ms; allow up to 2200ms max wait if backend is slow
-      const forceReady = elapsed >= 2200;
-      const canFinish = (ready && elapsed >= 950) || forceReady;
+      // Complete smoothly within 1300ms regardless of upstream background fetch
+      const canFinish = elapsed >= 1200;
 
       setProgress((prev) => {
         if (canFinish) {
-          const next = Math.min(100, prev + Math.max(2.5, (100 - prev) * 0.28));
+          const next = Math.min(100, prev + Math.max(3.5, (100 - prev) * 0.35));
           if (next >= 99.6 && !finishedRef.current) {
             finishedRef.current = true;
             setTimeout(() => {
               setFadingOut(true);
-              setTimeout(onComplete, 320);
-            }, 160);
+              setTimeout(onComplete, 300);
+            }, 120);
             return 100;
           }
           return next;
         }
 
-        // Fast smooth ramp up to 88% while home feed loads
-        const target = Math.min(88, (elapsed / 1050) * 88);
+        // Fast smooth ramp up to 92%
+        const target = Math.min(92, (elapsed / 1150) * 92);
         return Math.max(prev, target);
       });
 
