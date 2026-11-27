@@ -1,0 +1,6 @@
+{
+  "name": "CloudStream FR",
+  "description": "Portail streaming francophone unifié : French-Stream, Movix, French-Stream TV (Sport & Chaînes Live) et French-Manga.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
