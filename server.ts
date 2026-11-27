@@ -119,7 +119,16 @@ async function startServer() {
       homeCache = { ts: Date.now(), payload };
       res.json(payload);
     } catch (err: any) {
-      res.status(500).json({ error: err?.message || 'Erreur chargement accueil' });
+      // Return safe fallback JSON instead of 500 error when providers take too long on cold start
+      res.json({
+        spotlight: [],
+        trending: [],
+        series: [],
+        cinema: [],
+        live: [],
+        animes: [],
+        error: err?.message || 'Chargement partiel',
+      });
     }
   });
 
