@@ -66,6 +66,48 @@ function detailToCard(detail: MediaDetail): MediaCard {
   };
 }
 
+async function fetchApiJson<T = any>(
+  url: string,
+  init?: RequestInit,
+  retries = 2
+): Promise<T> {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      const raw = await res.text();
+      let data: any = null;
+      try {
+        data = raw ? JSON.parse(raw) : null;
+      } catch {
+        // Upstream proxy / cold-start returned HTML or plain text (e.g. "The page could not...")
+        if (attempt < retries) {
+          await new Promise((r) => setTimeout(r, 750 * (attempt + 1)));
+          continue;
+        }
+        throw new Error('Le serveur démarre, veuillez réessayer dans un instant.');
+      }
+
+      if (!res.ok) {
+        if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < retries) {
+          await new Promise((r) => setTimeout(r, 750 * (attempt + 1)));
+          continue;
+        }
+        throw new Error(data?.error || 'Erreur de communication avec le serveur.');
+      }
+      return data as T;
+    } catch (err: any) {
+      lastError = err instanceof Error ? err : new Error('Erreur réseau');
+      if (attempt < retries && !lastError.message.includes('introuvable')) {
+        await new Promise((r) => setTimeout(r, 750 * (attempt + 1)));
+        continue;
+      }
+      throw lastError;
+    }
+  }
+  throw lastError || new Error('Impossible de joindre le serveur.');
+}
+
 export default function App() {
   const [sections, setSections] = useState<SectionInfo[]>([]);
   const [bottomTab, setBottomTab] = useState<BottomTabId>('home');
@@ -145,10 +187,8 @@ export default function App() {
     setHomeLoading(true);
     setHomeError(null);
     try {
-      const res = await fetch('/api/home');
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Impossible de charger la sélection.');
-      setHomeFeed(data as HomeFeed);
+      const data = await fetchApiJson<HomeFeed>('/api/home', undefined, 2);
+      setHomeFeed(data);
     } catch (err: any) {
       setHomeError(err?.message || 'Impossible de joindre le serveur.');
     } finally {
@@ -157,8 +197,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetch('/api/sections')
-      .then((r) => r.json())
+    fetchApiJson<{ sections?: SectionInfo[] }>('/api/sections', undefined, 2)
       .then((data) => {
         setSections(data.sections || []);
       })
@@ -176,8 +215,7 @@ export default function App() {
     }
     let cancelled = false;
     const qs = new URLSearchParams({ ref: latestWatchedCard.ref });
-    fetch(`/api/detail?${qs.toString()}`)
-      .then((r) => r.json())
+    fetchApiJson<{ detail?: MediaDetail }>(`/api/detail?${qs.toString()}`, undefined, 1)
       .then((data) => {
         if (cancelled) return;
         const recs: MediaCard[] = dedupById(data?.detail?.recommendations || []);
@@ -222,9 +260,11 @@ export default function App() {
           category: categoryId,
           page: String(pageNum),
         });
-        const res = await fetch(`/api/catalog?${qs.toString()}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Erreur de chargement');
+        const data = await fetchApiJson<{ items?: MediaCard[]; hasNext?: boolean }>(
+          `/api/catalog?${qs.toString()}`,
+          undefined,
+          1
+        );
         const incoming: MediaCard[] = data.items || [];
         setItems((prev) => (append ? dedupById([...prev, ...incoming]) : dedupById(incoming)));
         setHasNext(Boolean(data.hasNext));
@@ -294,8 +334,11 @@ export default function App() {
     setSearchLoading(true);
     try {
       const qs = new URLSearchParams({ q, scope: searchScope });
-      const res = await fetch(`/api/search?${qs.toString()}`);
-      const data = await res.json();
+      const data = await fetchApiJson<{ items?: MediaCard[] }>(
+        `/api/search?${qs.toString()}`,
+        undefined,
+        1
+      );
       setSearchResults(dedupById(data.items || []));
     } catch {
       setSearchResults([]);
@@ -317,10 +360,13 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     try {
       const qs = new URLSearchParams({ ref: card.ref });
-      const res = await fetch(`/api/detail?${qs.toString()}`);
-      const data = await res.json();
-      if (!res.ok || !data.detail) {
-        throw new Error(data.error || 'Fiche introuvable');
+      const data = await fetchApiJson<{ detail?: MediaDetail }>(
+        `/api/detail?${qs.toString()}`,
+        undefined,
+        1
+      );
+      if (!data.detail) {
+        throw new Error('Fiche introuvable');
       }
       setSelectedDetail(data.detail);
     } catch (err: any) {
@@ -359,13 +405,15 @@ export default function App() {
       });
 
       try {
-        const res = await fetch('/api/links', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ playRef }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Erreur extraction');
+        const data = await fetchApiJson<{ streams?: VerifiedStream[] }>(
+          '/api/links',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ playRef }),
+          },
+          1
+        );
         setPlayerState((prev) =>
           prev
             ? {

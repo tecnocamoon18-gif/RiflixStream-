@@ -365,6 +365,18 @@ async function startServer() {
     }
   });
 
+  // Guarantee JSON responses for any unmatched or failing /api/* route
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Point de terminaison introuvable.' });
+  });
+
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (req.path.startsWith('/api')) {
+      return res.status(500).json({ error: err?.message || 'Erreur serveur interne.' });
+    }
+    return next(err);
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
