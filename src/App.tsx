@@ -1,12 +1,16 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ChevronDown, Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { BottomNav, type BottomTabId } from './components/BottomNav';
+import { DigitalClock } from './components/DigitalClock';
 import { FavoritesView } from './components/FavoritesView';
 import { MediaCardGrid } from './components/MediaCardGrid';
 import { MediaDetailView } from './components/MediaDetailView';
 import { MediaRail } from './components/MediaRail';
 import { PlaylistsView } from './components/PlaylistsView';
 import { ProfileView } from './components/ProfileView';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { PWAInstallPrompt } from './components/PWAInstallPrompt';
+import { PullToRefresh } from './components/PullToRefresh';
 import { SplashLoader } from './components/SplashLoader';
 import { SpotlightHero } from './components/SpotlightHero';
 import { VideoPlayerModal } from './components/VideoPlayerModal';
@@ -499,7 +503,15 @@ export default function App() {
     activeSpotlight?.backdropUrl;
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#07070A] text-zinc-100">
+    <PullToRefresh
+      onRefresh={async () => {
+        await loadHomeFeed();
+        if (activeSectionId && activeCategory) {
+          await loadCatalog(activeSectionId, activeCategory, 1, false);
+        }
+      }}
+    >
+      <div className="relative min-h-screen overflow-x-hidden bg-[#07070A] text-zinc-100">
       {showSplash && (
         <SplashLoader
           ready={true}
@@ -560,8 +572,12 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 Primary Action */}
-          <div className="shrink-0">
+          {/* Zone 3: Primary Actions + Install PWA + Digital Clock */}
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="hidden sm:block">
+              <DigitalClock />
+            </div>
+            <PWAInstallButton />
             <button
               type="button"
               onClick={() => {
@@ -1012,6 +1028,9 @@ export default function App() {
         )}
       </main>
 
+      {/* Automatic PWA Install Proposal Banner */}
+      <PWAInstallPrompt />
+
       {/* Fixed Bottom Navigation Bar */}
       <BottomNav activeTab={bottomTab} onSelect={handleSelectBottomTab} />
 
@@ -1044,6 +1063,7 @@ export default function App() {
           }}
         />
       )}
-    </div>
+      </div>
+    </PullToRefresh>
   );
 }

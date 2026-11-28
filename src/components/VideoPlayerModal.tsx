@@ -75,6 +75,19 @@ export function VideoPlayerModal({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [clockStr, setClockStr] = useState<string>('');
+
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      setClockStr(
+        now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+      );
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -354,7 +367,13 @@ export function VideoPlayerModal({
             {subtitle && <p className="truncate text-xs text-zinc-400">{subtitle}</p>}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-3 shrink-0">
+            {clockStr && (
+              <span className="hidden sm:inline-flex font-mono-tabular rounded-lg border border-white/[0.12] bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white tracking-wider">
+                {clockStr}
+              </span>
+            )}
+
             {!loading && streams.length > 0 && (
               <button
                 type="button"
@@ -442,7 +461,7 @@ export function VideoPlayerModal({
             className={
               isMinimized
                 ? 'relative h-full w-full overflow-hidden bg-black'
-                : 'relative flex h-full w-full max-w-6xl flex-col items-center justify-center overflow-hidden rounded-xl bg-black'
+                : 'relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-black'
             }
           >
             <video
@@ -483,7 +502,7 @@ export function VideoPlayerModal({
               className={
                 isMinimized
                   ? 'h-full w-full object-cover'
-                  : 'max-h-[70vh] w-full cursor-pointer object-contain'
+                  : 'h-full w-full cursor-pointer object-cover'
               }
             />
 
